@@ -27,6 +27,16 @@ details{margin:14px 0;background:var(--soft);padding:10px 15px;font-size:14px}su
 @media(max-width:880px){main{display:block;padding-top:20px}header div,main{padding-inline:18px}nav{position:static;display:grid;grid-template-columns:1fr 1fr;column-gap:13px;max-height:none;margin:0 0 22px}nav b{grid-column:1/-1}nav a{font-size:13px;padding:5px 0}nav a span{margin-right:4px}header small{display:none}article{margin:auto}}
 @media(max-width:560px){body{font-size:15px}.lead{font-size:16px}header b{font-size:16px}h2{font-size:21px}figure{padding:10px 9px}td,th{font-size:13px;padding:6px 4px}.eq{font-size:16px;padding:10px}.key{gap:3px 12px}.key b{width:100%}figcaption{font-size:13px}section{margin-top:28px;padding-top:20px}}
 @media print{header,nav,footer a{display:none}main{display:block;padding:0}body{font-size:10pt}article{max-width:none}.eq,table,figure,aside{break-inside:avoid}.eq{font-size:12pt;overflow:visible}h2,h3{break-after:avoid}details>summary{display:none}details::details-content{content-visibility:visible}}
+.alg-links{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:14px;font-weight:600}
+.steps{list-style:none;counter-reset:stage;padding:0;margin:18px 0}
+.steps li{counter-increment:stage;position:relative;padding:0 0 16px 46px;font-size:15px;break-inside:avoid}
+.steps li:before{content:counter(stage);position:absolute;left:0;top:0;width:30px;line-height:30px;text-align:center;border-radius:50%;color:var(--teal);background:#e1f3ef;font-weight:700}
+.steps li:not(:last-child):after{content:"";position:absolute;left:14px;top:33px;bottom:3px;border-left:2px solid #cae4df}
+.steps li:last-child{padding-bottom:0}.steps li:last-child:before{color:white;background:var(--teal)}
+.steps li>b:first-child{display:block;font-size:16px}.inline-math{white-space:nowrap}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.85;font:14px/1.85 Consolas,"Yu Gothic UI",monospace}
+.trace tr.focus td{background:#e4f4ef;color:#00574d;font-weight:700}
+@media(max-width:560px){.steps li{padding-left:39px}.alg-links{display:grid;gap:4px}pre{font-size:13px}}
 </style>
 </head>
 <body id="top">
@@ -48,6 +58,7 @@ details{margin:14px 0;background:var(--soft);padding:10px 15px;font-size:14px}su
 <p class="lead">ベアリングは軸に直交する向きに転がります。球が軸に沿って動くと、その成分は横滑りになります。3つの接触点で、横滑りの向きや支持荷重が異なるため、指を動かす方向によって必要な力が変わります。</p>
 <p>配置の評価には二つの問いがあります。<a href="#metrics">指を同じ場所に置いたとき、どの向きにも軽く動くか。</a>そして、<a href="#area">爪や支持部に当たらずに、どこまで指を動かせるか。</a> 前者を定常力学、後者を幾何学から求めます。</p>
 
+<div class="alg-links"><a href="#solve">解析手順　1方向の操作力を求める ↓</a><a href="#propose">探索手順　配置を絞り込む ↓</a><a href="Trackball-Generator-Theory-v3G-P2.pdf" type="application/pdf">PDFで読む（全27ページ・約2.7 MB）</a></div>
 <section id="example">
 <h2><em>01</em>19 mm球で見る操作力の方向差</h2>
 <p>「19 mm 右手親指（標準）」の初期配置を使います。指の初期位置を固定し、球面に沿う速度を 60 mm/s に保ちます。押し付け力 <var>P</var> を一定にしたまま、動かす方向 <var>ψ</var> を一周させた計算例です。</p>
@@ -157,6 +168,27 @@ details{margin:14px 0;background:var(--soft);padding:10px 15px;font-size:14px}su
 <div class="eq"><div><b>f</b> · <b>τ</b> = 0　　 <b>T</b> = <b>f</b> × <b>τ</b></div>
 <div>F = ‖<b>T</b>‖　　 ΔF<sub>finger</sub> = μ<sub>f</sub>P − F</div></div>
 <p>最初の式が自由スピンを決める条件です。画面の操作力 <var>F</var> には進行方向に垂直な接線成分も含みます。押し付け力 <var>P</var> は別に扱います。指摩擦余裕 ΔF<sub>finger</sub> が負なら、指が滑らずにこの速度を保つ条件を満たしません。</p>
+<h3 id="solve">解析手順　1方向の操作力をどう求めるか</h3>
+<p>配置と荷重 <var>P</var>、進行方向 <var>ψ</var> を固定します。難しいのは、摩擦力の計算には反力が必要で、その反力が摩擦力によって変わることです。そこで、自由スピン <var>z</var> を仮に決めて反力を解く計算を、トルクが釣り合う <var>z</var> を探す計算の中に組み込みます。</p>
+<ol class="steps">
+<li><b>3本の反力の初期値を求める</b><a href="#geometry">第2章の簡略式</a>で、接線力を省いたときの反力を求めます。支持方向がほぼ重なり、連立方程式を安定して解けない場合はここで止めます。</li>
+<li><b>固着できるスピンを先に調べる</b>各支持で、軸方向の速度がゼロになる <var>z</var> を求めます。その値で反力を反復計算し、静止摩擦の上限内でトルクが釣り合うかを確認します。反力が非負の解が見つかれば手順4へ進みます。</li>
+<li><b>見つからなければ、滑っている区間を調べる</b>速度成分の符号が変わる点で区間を分けます。区間内で残差 <span class="inline-math"><var>G(z)</var> = <b>f</b> · <b>τ</b></span> がゼロになる位置を割線法で推定し、推定点が端に寄りすぎたら区間を二分します。摩擦が切り替わる点で符号だけが飛ぶ場合を除くため、残差の大きさも確認します。</li>
+<li><b>見つかった解ごとに操作力を検算する</b>反力が非負の各解について、力・トルクの釣り合い、摩擦条件、動力収支を調べ、指の接線力の大きさ <var>F</var> を求めます。許容できる固着解があれば滑り区間の探索を省くので、全ての数学的な解を列挙する保証はありません。</li>
+</ol>
+<details id="solver-code"><summary>擬似コードを見る　スピンを仮定したときの反力の反復</summary>
+<pre>入力　z、支持配置、指の運動と荷重
+N ← 接線力を省いた反力
+最大32回、次を繰り返す
+  N と z から外輪の回転と摩擦を求める
+  固着を試す場合は力の分担を組み込む
+  3元連立方程式を解き N′ を得る
+  差 ← 各支持の |N′ − N| の最大値
+  N ← N′
+  差が許容値より小さければ反復を終了
+未収束なら、この試行は解に使わない
+接触条件を確認し、N と G(z) を返す</pre>
+<p>この反復で小さくするのは反力の更新量です。反力が収束しても、別途 <var>G(z)</var> が十分に小さいことを確かめる必要があります。</p></details>
 <details><summary>複数解と固着時の分配をどう扱うか</summary>
 <p>滑りの切り替わりでトルクの釣り合いを満たすスピンが複数現れることがあります。計算では反力と摩擦力を反復して求め、スピンの候補ごとに力、トルク、接触則、動力などの残差を検算します。</p>
 <p>複数の接触が同時に固着すると、必要な軸方向の接線力の分配が一意に決まらない場合があります。現在は静止摩擦容量 c<sub>i</sub> = μ<sub>s</sub>N<sub>i</sub> と、軸方向の力がスピンに及ぼす係数 ℓ<sub>i</sub> = <b>f</b> · <b>d</b><sub>i</sub> を使います。固着点の集合を S、残差を b = <b>f</b> · <b>τ</b> とすると、補正量は次式です。</p>
@@ -180,6 +212,16 @@ details{margin:14px 0;background:var(--soft);padding:10px 15px;font-size:14px}su
 <p>荷重 <var>P</var>、方向 <var>ψ</var> で検出した解を <var>j</var> で区別し、力を F<sub>P,ψ,j</sub> と書きます。方向差は追加点も含む全評価方向と検出解から、各荷重内の最大値と最小値の差を求めます。</p>
 <div class="eq"><div>ΔF(P) = max<sub>ψ,j</sub> F<sub>P,ψ,j</sub> − min<sub>ψ,j</sub> F<sub>P,ψ,j</sub></div>
 <div>方向差 [mN] = 1000 max<sub>P</sub> ΔF(P)</div></div>
+<h3>1° 刻みだと何を見落とすか</h3>
+<p><a href="#example">19 mm球の初期配置</a>で、押し付け力 0.6 N の曲線を約138°の近くで拡大してみます。2つの支持が同時に固着できる方向は、ちょうど138°から少しずれています。</p>
+<table class="num trace"><thead><tr><th>方向 ψ</th><th>固着点数</th><th>操作力 mN</th></tr></thead><tbody>
+<tr><td>137.980754°</td><td>1</td><td>37.38</td></tr>
+<tr class="focus"><td>137.981754°</td><td>2</td><td>35.71</td></tr>
+<tr><td>137.982754°</td><td>1</td><td>46.99</td></tr>
+<tr><td>138.000000°</td><td>1</td><td>46.99</td></tr>
+</tbody></table>
+<p>全周を整数の角度だけで調べると、最小値は 37.38 mN、方向差は <strong>12.15 mN</strong> です。切り替わり点とその両側を加えると、最小値は 35.71 mN まで下がり、方向差は <strong>13.82 mN</strong> になります。これは同じ配置に対する計算上の差です。</p>
+<h3>平均には等間隔の点だけを使う</h3>
 <p>平均では、全周で角度の重みを揃えるために等間隔の360方向だけを使います。同じ方向に複数解があれば、検出した中で最も大きな力を採用します。</p>
 <div class="eq"><div>F̄(P) = (1/360) ∑<sub>k=0…359</sub> max<sub>j</sub> F<sub>P,k°,j</sub></div>
 <div>平均 [mN] = 1000 · ( F̄(0.4) + F̄(0.6) ) / 2</div></div>
@@ -237,9 +279,53 @@ details{margin:14px 0;background:var(--soft);padding:10px 15px;font-size:14px}su
 </section>
 
 <section id="search">
-<h2><em>08</em>探索で決まること、実機で確かめること</h2>
+<h2 id="propose"><em>08</em>探索で決まること、実機で確かめること</h2>
 <p>支持軸の傾斜・方位と各支持の β・φ を決定論的に探索します。入力配置や規則配置に加え、空間を広く調べる点列と有力候補近傍の探索を使います。支持番号を付け替えた同じ配置はまとめます。重力や操作軸との向きが変わる回転は、一般には別の候補です。</p>
 <p>予備評価では幾何制約や少数の方向で候補を絞り、残った配置を詳細評価します。探索量の 6・22・45 秒は時間の目安で、設定した探索数と詳細評価数の予算は順に 216 / 14、792 / 52、1620 / 106 です。実際の件数は条件により変わります。</p>
+<h3>探索手順　どの配置を詳しく調べるか</h3>
+<ol class="steps">
+<li><b>光軸と基板の向きを決める</b>「同軸優先」では操作軸と同軸の段階から始めます。基板の回転候補を用意し、球中心高さの制限を満たすものを残します。</li>
+<li><b>規則配置・広域探索・近傍探索を交互に試す</b>入力や等間隔配置を試しながら、ハルトン列で離れた配置も調べます。有力案が出たら、支持軸と各ベアリングの角度を一つずつ、または複数同時に変えます。何を有力とするかは、選んだ優先項目によります。</li>
+<li><b>支持部の形状と力を予備評価する</b>外形や支持部の制約を調べ、通った配置だけで反力と操作力を概算します。支持番号を入れ替えただけの重複を除き、同じ支持配置の力の計算は基板の向きが違っても再利用します。</li>
+<li><b>有力な支持配置に爪が付くかを試す</b>複数の指標で候補を選び、自動モードでは2爪と3爪を別々に判定します。爪の方位を変えても操作域が一定になる条件では、予備評価を短縮し、爪数ごとに最初に成立した方位で先へ進めます。爪が成立しなかった場合は、近くの支持配置も再試行の対象にします。</li>
+<li><b>絞り込んだ配置を詳細評価する</b>爪の配置を改めて調べ、保持余裕、連続操作域、外形とセンサーの干渉を確認します。操作力は<a href="#metrics">第5章の方向集合</a>で再計算します。同じ支持配置の2爪と3爪は操作力の計算を共有し、形状の評価はそれぞれ行います。</li>
+<li><b>成立した案を比較する</b>同軸優先では、詳細評価で候補が残った最初の光軸のずれ角で探索を終えます。元の入力設定も別途照合し、比較できる場合は表に含めます。</li>
+</ol>
+<details id="search-code"><summary>擬似コードを見る　光軸・支持・爪の探索順</summary>
+<pre>光軸のずれ角を小さい順に試す
+  高さ制約を満たす基板姿勢を残す
+  この段階の探索枠を割り当てる
+  探索枠の中で次を繰り返す
+    支持配置と基板姿勢を提案する
+    重複なら次の提案へ進む
+    支持の形状と操作力を予備評価する
+    有力案で爪の成立を試す
+    結果を次の近傍探索に使う
+  選抜した配置で爪と操作力を詳細評価
+  候補が残れば次のずれ角は試さない
+元の入力設定も詳細評価して照合する
+比較できる案にパレート判定を付ける</pre>
+<p>光軸を指定した場合は、その向きだけを評価します。決定論的とは、同じ条件で提案の順序を再現できるという意味です。全ての角度の組み合わせを試すわけではありません。</p></details>
+<details><summary>広域探索のハルトン列とは</summary>
+<p>正の整数を基数 <var>b</var> で表し、桁を逆順に小数点の右側へ並べます。例えば基数2で 1、10、11、100 は 0.1、0.01、0.11、0.001 となり、十進数に戻すと 0.5、0.25、0.75、0.125 です。</p>
+<div class="eq"><div>n = ∑<sub>k</sub> a<sub>k</sub> b<sup>k</sup></div><div>H<sub>b</sub>(n) = ∑<sub>k</sub> a<sub>k</sub> b<sup>−(k+1)</sup></div></div>
+<p>基数を 2、3、5、… と変え、同じ試行番号から複数の値を作ります。これを支持軸の傾きと方位、3つの β、共通の回転と個別の方位補正に割り当てます。局所探索では一つの角度だけでは動かせない配置にも届くよう、複数の角度をまとめて動かす試行も挟みます。</p></details>
+<h3>実例　108回の試行から14案が残るまで</h3>
+<p>19 mm球の標準設定例を使い、方向均一性を優先して6秒相当、光軸は同軸優先、爪数は自動で計算した結果です。光軸をずらす場合に備えて探索枠を分け、同軸で候補が見つかったので、この段階で終了しました。</p>
+<table id="trial-counts"><thead><tr><th>段階</th><th>件数</th><th>数え方</th></tr></thead><tbody>
+<tr><td>試行</td><td>108</td><td>支持配置と基板姿勢の組み合わせ</td></tr>
+<tr><td>予備通過</td><td>70</td><td>支持形状と力の条件を通過</td></tr>
+<tr><td>爪を確認</td><td>28</td><td>残る42件はこの段階で未選抜</td></tr>
+<tr><td>詳細評価</td><td>7</td><td>爪と操作力を再計算した配置</td></tr>
+<tr><td>探索結果</td><td>14</td><td>7配置の各々で2爪・3爪が成立</td></tr>
+</tbody></table>
+<p class="note">探索結果には、後から照合する入力設定を含めていません。未選抜の配置がすべて物理的に不成立という意味ではありません。</p>
+<p>この例の最小方向差は <strong>12.11 mN</strong> で、初期配置の 13.82 mN から約12%小さくなりました。一方、平均操作力は 38.46 mN から 38.67 mN にわずかに増えています。方向による差を減らしても、全方向で軽くなるとは限りません。</p>
+<details><summary>予備評価はどうやって計算量を減らすか</summary>
+<p>固着が切り替わり得る角度とその両側は個別に調べます。隣り合う切り替わり点の間にある整数角が <var>n</var> 個、その平均角が <var>m</var> 度のとき、区間内の操作力は次の2点で代表させます。</p>
+<div class="eq">ψ<sub>±</sub> = m ± √[(n² − 1) / 12]　[°]</div>
+<p>各点に全周の平均に対して <var>n</var>/720 の重みを与えます。整数角が1個なら2点は重なり、0個なら省略します。境界が整数角なら、その角度自体も1/360の重みで加えます。</p>
+<p>この2点は、もとの整数角の平均と分散を保ちます。操作力そのものの極値までは保証しないため、最後に詳細評価を行います。標準の初期配置で各荷重につき30方向を調べた予備評価では、2荷重のうち大きい方の方向差は 13.80 mN です。各荷重で378方向を調べた詳細評価では 13.82 mN になります。</p></details>
 <h3>パレート候補の選び方</h3>
 <p>外形寸法を固定した場合、方向差 <var>D</var> を小さく、操作半球比 <var>S</var> を大きくしたいと考えます。案 B が次の両方を満たして少なくとも一方で優れるなら、案 A より両指標の組み合わせが良好です。</p>
 <div class="eq">D<sub>B</sub> ≤ D<sub>A</sub>　　 S<sub>B</sub> ≥ S<sub>A</sub></div>
